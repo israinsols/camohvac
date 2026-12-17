@@ -17,7 +17,7 @@ import {
   Fan,
 } from 'lucide-react'
 
-const giveawayRecipientEmail = ''
+const giveawayRecipientEmail = 'xyz@gmail.com'
 
 const sharingOptions = [
   { id: 'facebookLike', label: 'Liked the Facebook Post', detail: '(+1 Entry)', icon: ThumbsUp },
@@ -47,34 +47,50 @@ export default function Giveaway() {
       return
     }
 
-    const selectedEntries = sharingOptions
-      .filter((option) => entries[option.id])
-      .map((option) => option.label)
+    setStatus('Submitting your entry...')
 
-    const message = [
-      'New Giveaway Entry',
-      '',
-      `Name: ${form.name.trim()}`,
-      `Email: ${form.email.trim()}`,
-      `Phone: ${form.phone.trim()}`,
-      `Bonus entries: ${selectedEntries.length ? selectedEntries.join(', ') : 'None'}`,
-    ].join('\n')
+    const formData = new FormData()
+    formData.append('_subject', 'New Camouflage HVAC Giveaway Entry')
+    formData.append('_template', 'table')
+    formData.append('_captcha', 'false')
+    formData.append('_replyto', form.email.trim())
+    formData.append('Name', form.name.trim())
+    formData.append('Email', form.email.trim())
+    formData.append('Phone', form.phone.trim())
+    sharingOptions.forEach((option) => {
+      formData.append(
+        option.label,
+        entries[option.id] ? 'Yes (+1 Entry)' : 'No'
+      )
+    })
 
-    if (!giveawayRecipientEmail) {
-      setStatus('Entry saved! Email delivery is waiting for the giveaway email address.')
-      try {
-        const existing = JSON.parse(localStorage.getItem('giveawayEntries') || '[]')
-        existing.push({ ...form, entries: selectedEntries, submittedAt: new Date().toISOString() })
-        localStorage.setItem('giveawayEntries', JSON.stringify(existing))
-      } catch {
-        // The confirmation can still be shown if browser storage is unavailable.
-      }
-      setForm({ name: '', email: '', phone: '' })
-      setEntries({})
-      return
-    }
+    const controller = new AbortController()
+    const timeoutId = window.setTimeout(() => controller.abort(), 15000)
 
-    window.location.href = `mailto:${giveawayRecipientEmail}?subject=${encodeURIComponent('New Camouflage HVAC Giveaway Entry')}&body=${encodeURIComponent(message)}`
+    fetch(`https://formsubmit.co/ajax/${giveawayRecipientEmail}`, {
+      method: 'POST',
+      headers: { Accept: 'application/json' },
+      body: formData,
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        window.clearTimeout(timeoutId)
+        if (!response.ok) {
+          throw new Error(`Submission failed with status ${response.status}`)
+        }
+
+        setStatus('Thank you! Your giveaway entry was submitted successfully.')
+        setForm({ name: '', email: '', phone: '' })
+        setEntries({})
+      })
+      .catch((error) => {
+        window.clearTimeout(timeoutId)
+        if (error.name === 'AbortError') {
+          setStatus('Submission timed out. Please check your connection and try again.')
+          return
+        }
+        setStatus('Unable to submit the entry right now. Please activate the recipient email or try again.')
+      })
   }
 
   return (
@@ -223,7 +239,11 @@ export default function Giveaway() {
               </div>
             )}
 
-            <button type="submit" className="mt-4 w-full h-12 bg-camo-gold hover:bg-camo-gold-light text-camo-black font-heading text-xl sm:text-2xl font-bold uppercase italic tracking-wide transition-colors flex items-center justify-center gap-2 skew-x-[-2deg]">
+            <button
+              type="submit"
+              disabled={status === 'Submitting your entry...'}
+              className="mt-4 w-full h-12 bg-camo-gold hover:bg-camo-gold-light disabled:cursor-wait disabled:opacity-70 text-camo-black font-heading text-xl sm:text-2xl font-bold uppercase italic tracking-wide transition-colors flex items-center justify-center gap-2 skew-x-[-2deg]"
+            >
               Enter Giveaway <span className="text-2xl leading-none">&gt;</span>
             </button>
           </form>
