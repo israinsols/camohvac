@@ -1,0 +1,2 @@
+// Logo placeholder SVG - Replace logo.png in /public with the actual Camouflage HVAC logo image
+// The actual logo badge (circular with deer/buck design) should be placed at /public/logo.png
